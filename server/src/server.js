@@ -12,6 +12,7 @@ const aboutRoutes = require('./routes/aboutRoutes')
 const experienceRoutes = require('./routes/experienceRoutes')
 const uploadRoutes = require('./routes/uploadRoutes')
 const chatRoutes = require('./routes/chatRoutes')
+const agentRoutes = require('./routes/agentRoutes')
 
 connectDB()
 
@@ -34,6 +35,7 @@ app.use('/api/about', aboutRoutes)
 app.use('/api/experience', experienceRoutes)
 app.use('/api/upload', uploadRoutes)
 app.use('/api/chat', chatRoutes)
+app.use('/api/agent', agentRoutes)
 
 app.use(errorHandler)
 
