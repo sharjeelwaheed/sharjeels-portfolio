@@ -4,6 +4,7 @@ import { Check, Copy } from 'lucide-react'
 import { SOCIAL_LINKS } from '@/utils/constants'
 import { registerTool } from '@/lib/agent'
 import { NEEDS, TIMINGS, type Need, type Timing } from '@/lib/agentPlan'
+import Pic from '@/components/ui/Pic'
 import cutoutImg from '@/assets/images/sharjeel-portrait-cutout-1440.webp'
 
 const EASE = [0.16, 1, 0.3, 1] as const
@@ -73,8 +74,8 @@ function Postcard({ draft, sent }: { draft: Draft; sent: Sent }) {
           <div className="flex flex-col justify-between pl-[9%]">
             <div className="relative self-end w-[56%]">
               <div className="stamp">
-                <div className="aspect-[4/5] overflow-hidden bg-[radial-gradient(circle_at_70%_45%,#D5173A,#5A0818_85%)]">
-                  <img src={cutoutImg} alt="" loading="lazy" className="h-full w-full object-cover" style={{ objectPosition: '51% 0' }} />
+                <div className="relative aspect-[4/5] overflow-hidden bg-[radial-gradient(circle_at_70%_45%,#D5173A,#5A0818_85%)]">
+                  <Pic src={cutoutImg} className="absolute inset-0" position="51% 0" />
                 </div>
               </div>
               {/* The post office cancels the stamp once it is sent */}

@@ -12,6 +12,8 @@ import {
 import { ArrowRight } from 'lucide-react'
 import MagneticButton from '@/components/ui/MagneticButton'
 import { useLive } from '@/hooks/useLive'
+import { useRetry } from '@/hooks/useRetry'
+import { heroPhotoIn, heroPhotoSharp, heroSettled } from '@/lib/pictures'
 import { SOCIALS } from '@/utils/socials'
 import { scrollToTarget } from '@/lib/scroll'
 import portrait from '@/assets/images/sharjeel-portrait.webp'
@@ -21,6 +23,7 @@ import cutoutSmall from '@/assets/images/sharjeel-portrait-cutout-1440.webp'
 
 const NAME = ['Sharjeel', 'Pawar']
 const PHOTO_ASPECT = 2880 / 1616
+const PHOTO_SIZES = '(min-width: 1024px) 136vh, (min-width: 768px) 150vw, 205vw'
 const EASE = [0.16, 1, 0.3, 1] as const
 /* Blurring a photo this size while it moves is too much for most phones */
 const SMALL = window.matchMedia('(max-width: 767px)').matches
@@ -104,6 +107,39 @@ function PhotoLayer({
   reduced: boolean
   priority?: boolean
 }) {
+  const { attempt, failed, at } = useRetry()
+  const [loaded, setLoaded] = useState(false)
+  /* The lighter copy comes first, so his photo is up early on a slow line. The sharp one takes
+     its place once it is fully in, which on a normal line happens behind the loader. */
+  const [sharp, setSharp] = useState(false)
+  const both = `${small} 1440w, ${src} 2880w`
+  const onLoad = () => {
+    if (loaded) return
+    setLoaded(true)
+    heroPhotoIn()
+    const next = new Image()
+    next.sizes = PHOTO_SIZES
+    next.srcset = both
+    next
+      .decode()
+      .then(() => setSharp(true), () => {})
+      .finally(heroPhotoSharp)
+  }
+  const onError = () => {
+    setLoaded(false)
+    setSharp(false)
+    failed()
+  }
+  /* Both layers appear together: the photo without its cut-out would leave the name across his face */
+  const [settled, setSettled] = useState(false)
+  useEffect(() => {
+    let here = true
+    heroSettled.then(() => here && setSettled(true))
+    return () => {
+      here = false
+    }
+  }, [])
+
   return (
     <div
       aria-hidden={alt ? undefined : true}
@@ -114,18 +150,21 @@ function PhotoLayer({
         className="w-full h-full"
         style={{ x, y }}
         initial={reduced ? false : SMALL ? { opacity: 0, scale: 1.08 } : { opacity: 0, scale: 1.08, filter: 'blur(12px)' }}
-        animate={!ready ? {} : SMALL ? { opacity: 1, scale: 1 } : { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+        animate={!ready || !settled || !loaded ? {} : SMALL ? { opacity: 1, scale: 1 } : { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
         transition={{ delay: 0.3, duration: 1.6, ease: EASE }}
       >
         <img
-          src={src}
-          srcSet={`${small} 1440w, ${src} 2880w`}
-          sizes="(min-width: 1024px) 136vh, (min-width: 768px) 150vw, 205vw"
+          key={attempt}
+          src={at(small)}
+          srcSet={sharp ? both : undefined}
+          sizes={PHOTO_SIZES}
+          onLoad={onLoad}
+          onError={onError}
           alt={alt}
           className="w-full h-full object-cover"
-          decoding="async"
+          decoding="sync"
           fetchPriority={priority ? 'high' : 'auto'}
-          style={{ WebkitMaskImage: mask, maskImage: mask, WebkitMaskComposite: 'source-in', maskComposite: 'intersect' }}
+          style={{ opacity: loaded ? 1 : 0, WebkitMaskImage: mask, maskImage: mask, WebkitMaskComposite: 'source-in', maskComposite: 'intersect' }}
         />
       </motion.div>
     </div>

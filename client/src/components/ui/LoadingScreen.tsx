@@ -1,25 +1,32 @@
 import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { heroSettled } from '@/lib/pictures'
 import { letterReveal, letterContainer } from '@/utils/animations'
 
 const LETTERS = 'SHARJEEL'.split('')
 const HOLD_MS = 1500
+const LONGEST_MS = 4500 // on a very slow line, open anyway and let the photo fade in when it comes
 
 interface Props {
   onComplete: () => void
 }
 
-/* Shown once per visit. The page mounts behind it, so the wait is spent loading. */
+/* Shown once per visit. The page mounts behind it, and it lifts once the hero photo is ready. */
 export default function LoadingScreen({ onComplete }: Props) {
   const [up, setUp] = useState(true)
 
   useEffect(() => {
-    const t = window.setTimeout(() => {
+    let here = true
+    const wait = (ms: number) => new Promise<void>((done) => window.setTimeout(done, ms))
+    Promise.all([wait(HOLD_MS), Promise.race([heroSettled, wait(LONGEST_MS)])]).then(() => {
+      if (!here) return
       setUp(false)
       sessionStorage.setItem('visited', '1')
       onComplete()
-    }, HOLD_MS)
-    return () => window.clearTimeout(t)
+    })
+    return () => {
+      here = false
+    }
   }, [onComplete])
 
   return (

@@ -12,6 +12,9 @@ interface Skill {
   proficiency: number
 }
 
+/* The icons travel inside the page's own code: they are tiny, and twelve downloads would hold up the photos */
+const ICON_FILES = import.meta.glob<string>('/src/assets/icons/skills/*.svg', { eager: true, query: '?inline', import: 'default' })
+
 const ICONS: Record<string, string> = {
   React: 'react',
   'Node.js': 'nodedotjs',
@@ -425,7 +428,7 @@ export default function SkillsSection() {
               className={`flex select-none items-center whitespace-nowrap bg-white font-bold tracking-[-0.03em] text-ink transition-opacity duration-500 ${flat ? '' : 'absolute left-0 top-0 cursor-grab touch-none active:cursor-grabbing will-change-transform'} ${dim ? 'opacity-40' : ''}`}
               style={{ fontSize: `calc(${k} * clamp(1.05rem, 2.1vw, 1.9rem))`, padding: '0.7em 1em', gap: '0.5em', borderRadius: '0.85em', ...(flat ? {} : { transform: 'translate3d(0,-400px,0)', opacity: 0 }) }}
             >
-              {icon && <img src={`/icons/skills/${icon}.svg`} alt="" draggable={false} style={{ width: '1.35em', height: '1.35em', filter: WHITE_ICONS.has(icon) ? 'brightness(0)' : undefined }} />}
+              {icon && <img src={ICON_FILES[`/src/assets/icons/skills/${icon}.svg`]} alt="" draggable={false} style={{ width: '1.35em', height: '1.35em', filter: WHITE_ICONS.has(icon) ? 'brightness(0)' : undefined }} />}
               {s.name}
             </li>
           )

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { ArrowUpRight } from 'lucide-react'
+import Pic from '@/components/ui/Pic'
 import { registerTool } from '@/lib/agent'
 import { SERVICE_IDS } from '@/lib/agentPlan'
 
@@ -41,20 +42,12 @@ export default function ServicesSection() {
       })
       setScrolled(best)
     }
-    /* Only listen while the section is on screen, and have every picture ready before the first swap */
-    let warmed = false
+    /* Only listen while the section is on screen */
     const near = new IntersectionObserver(([e]) => {
       window.removeEventListener('scroll', update)
       if (!e.isIntersecting) return
       window.addEventListener('scroll', update, { passive: true })
       update()
-      if (warmed) return
-      warmed = true
-      SERVICES.forEach((s) => {
-        const img = new Image()
-        img.src = s.thumb
-        img.decode().catch(() => {})
-      })
     }, { rootMargin: '50% 0px' })
     near.observe(section)
     return () => {
@@ -117,8 +110,9 @@ export default function ServicesSection() {
                     </motion.span>
                   </div>
                   <p className="mt-3 pl-8 md:pl-11 font-subheading text-base text-black/65">{s.tags.join(', ')}</p>
-                  {/* Phones have no room for the side panel, so each row carries its own picture */}
-                  <img src={s.thumb} alt="" loading="lazy" decoding="async" className="lg:hidden mt-5 w-full aspect-[16/10] rounded-2xl object-cover" style={{ objectPosition: s.objectPosition }} />
+                  {/* Phones have no room for the side panel, so each row carries its own picture.
+                      On wide screens these stay hidden and fetch the panel's pictures ahead of time. */}
+                  <Pic src={s.thumb} className="lg:hidden relative mt-5 w-full aspect-[16/10] rounded-2xl" position={s.objectPosition} />
                 </li>
               )
             })}
@@ -135,15 +129,9 @@ export default function ServicesSection() {
                   exit={{ opacity: 0, transition: { delay: 0.5, duration: 0.2 } }}
                   transition={{ duration: 0.7, ease: [0.76, 0, 0.24, 1] }}
                 >
-                  <motion.img
-                    src={SERVICES[active].thumb}
-                    alt=""
-                    className="h-full w-full object-cover"
-                    style={{ objectPosition: SERVICES[active].objectPosition }}
-                    initial={{ scale: 1.3 }}
-                    animate={{ scale: 1 }}
-                    transition={{ duration: 1.1, ease: EASE }}
-                  />
+                  <motion.div className="absolute inset-0" initial={{ scale: 1.3 }} animate={{ scale: 1 }} transition={{ duration: 1.1, ease: EASE }}>
+                    <Pic src={SERVICES[active].thumb} className="absolute inset-0" position={SERVICES[active].objectPosition} />
+                  </motion.div>
                 </motion.div>
               </AnimatePresence>
             </div>

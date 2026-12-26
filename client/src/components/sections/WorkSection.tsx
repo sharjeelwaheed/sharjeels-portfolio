@@ -9,6 +9,7 @@ import {
 } from 'react'
 import { motion, AnimatePresence, cubicBezier, useReducedMotion } from 'framer-motion'
 import { ArrowUpRight, ArrowLeft, ArrowRight } from 'lucide-react'
+import Pic from '@/components/ui/Pic'
 import { ringScene, reelPose, wrapAngle } from '@/lib/reelRing'
 import { PROJECTS as projects, type Project } from '@/lib/projects'
 import { registerTool } from '@/lib/agent'
@@ -71,6 +72,7 @@ function WorkRing() {
   const barRef = useRef<HTMLDivElement>(null)
   const cardRefs = useRef<(HTMLDivElement | null)[]>([])
   const ctl = useRef<Control>({ offset: 0, eased: 0, drag: 0, dragging: false, moved: false, pos: 0, k0: 1, k1: 1 })
+  const covers = useRef(0) // how many covers have arrived, for the counter
   const [active, setActive] = useState(0)
   const [ready, setReady] = useState(false)
   const readyRef = useRef(false)
@@ -96,20 +98,6 @@ function WorkRing() {
     window.addEventListener('resize', measure)
 
     /* The counter follows the covers actually arriving */
-    const listeners = new AbortController()
-    let loaded = 0
-    const count = () => {
-      loaded++
-    }
-    cards.forEach((card) => {
-      const img = card?.querySelector('img')
-      if (!img || img.complete) loaded++
-      else {
-        img.addEventListener('load', count, { once: true, signal: listeners.signal })
-        img.addEventListener('error', count, { once: true, signal: listeners.signal })
-      }
-    })
-
     let started = 0
     let formedAt = 0
     let formation = 0
@@ -130,7 +118,7 @@ function WorkRing() {
       last = now
 
       if (started) {
-        const loadedShare = now - started > 6000 ? 1 : loaded / SLOTS
+        const loadedShare = now - started > 6000 ? 1 : covers.current / SLOTS
         formation = Math.min(loadedShare, formation + (dt * 1000) / FORM_MS)
         if (formation >= 1 && !formedAt) formedAt = now
       }
@@ -209,7 +197,6 @@ function WorkRing() {
     return () => {
       seen.disconnect()
       arrive.disconnect()
-      listeners.abort()
       window.removeEventListener('resize', measure)
       cancelAnimationFrame(raf)
     }
@@ -304,13 +291,7 @@ function WorkRing() {
         boxShadow: '0 0 0 1px rgba(11,11,11,0.08), 0 18px 40px -20px rgba(60,40,20,0.35)',
       }}
     >
-      <img
-        src={proj.main.src.replace('.webp', '-900.webp')}
-        alt=""
-        draggable={false}
-        decoding="async"
-        className="absolute inset-0 w-full h-full object-cover object-top"
-      />
+      <Pic src={proj.main.src.replace('.webp', '-900.webp')} className="absolute inset-0" position="top" onSettled={() => covers.current++} />
       <span
         className="absolute inset-x-0 bottom-0 h-1/3 opacity-0 transition-opacity duration-300 group-hover:opacity-100"
         style={{ background: 'linear-gradient(to top, rgba(8,8,8,0.85), transparent)' }}
@@ -501,14 +482,13 @@ function ProjectList() {
       <div className="mt-14 flex flex-col gap-24">
         {projects.map((p) => (
           <article key={p.id} id={`project-${p.id}`} className="grid items-end gap-8 lg:grid-cols-[1.6fr_1fr] scroll-mt-28">
-            <img
+            <Pic
               src={p.main.src}
               srcSet={`${p.main.src.replace('.webp', '-900.webp')} 900w, ${p.main.src} 2000w`}
               sizes="(max-width: 1023px) 92vw, 60vw"
               alt={p.main.alt}
-              loading="lazy"
-              decoding="async"
-              className="w-full rounded-2xl object-cover object-top"
+              position="top"
+              className="relative w-full rounded-2xl"
               style={{ aspectRatio: String(p.main.aspect) }}
             />
             <div>

@@ -1,4 +1,5 @@
 import { Fragment, type Ref } from 'react'
+import Pic from '@/components/ui/Pic'
 import home from '@/assets/images/site-home.webp'
 
 /* ─────────────────────────────────────────────────────────────
@@ -53,7 +54,7 @@ export function InterfaceFace({ codeRef, scanRef }: { codeRef: Ref<HTMLDivElemen
         HeroSection.tsx
       </div>
       <div className="absolute inset-x-0 bottom-0" style={{ top: BAR }}>
-        <img src={home} alt="" width={1520} height={862} className="absolute inset-0 h-full w-full object-cover object-top" />
+        <Pic src={home} className="absolute inset-0" position="top" />
         <div ref={codeRef} className="absolute inset-0 bg-[#120B0D]">
           <pre className="px-5 pt-3 font-mono text-[17.5px] leading-[25.5px] text-white/90">
             {CODE.map((line, i) => (
