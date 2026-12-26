@@ -1,13 +1,14 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Menu, X } from 'lucide-react'
 import { NAV_ITEMS } from '@/utils/constants'
 import MagneticButton from '@/components/ui/MagneticButton'
-import Lenis from '@studio-freight/lenis'
+import { holdScroll, scrollToTarget } from '@/lib/scroll'
 
 export default function Navbar() {
   const [scrolled, setScrolled] = useState(false)
   const [menuOpen, setMenuOpen] = useState(false)
+  const releaseRef = useRef<(() => void) | null>(null)
 
   useEffect(() => {
     const onScroll = () => setScrolled(window.scrollY > 80)
@@ -15,21 +16,33 @@ export default function Navbar() {
     return () => window.removeEventListener('scroll', onScroll)
   }, [])
 
-  const scrollTo = (href: string) => {
-    setMenuOpen(false)
-    const lenis = (window as unknown as { lenis: Lenis }).lenis
-    if (lenis) {
-      lenis.scrollTo(href, { offset: -80 })
-    } else {
-      document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' })
+  /* While the phone menu is open the page behind it stays put, and Escape closes it */
+  useEffect(() => {
+    if (!menuOpen) return
+    const release = (releaseRef.current = holdScroll())
+    const wide = window.matchMedia('(min-width: 768px)')
+    const close = () => setMenuOpen(false)
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close()
+    window.addEventListener('keydown', onKey)
+    wide.addEventListener('change', close)
+    return () => {
+      release()
+      window.removeEventListener('keydown', onKey)
+      wide.removeEventListener('change', close)
     }
+  }, [menuOpen])
+
+  const scrollTo = (href: string) => {
+    releaseRef.current?.()
+    setMenuOpen(false)
+    scrollToTarget(href)
   }
 
   return (
     <>
       <motion.nav
-        className={`fixed top-0 left-0 right-0 z-[9990] transition-all duration-500 ${
-          scrolled ? 'glass border-b border-white/5 py-4' : 'py-6'
+        className={`fixed top-0 left-0 right-0 z-[9990] border-b transition-[padding,background-color,border-color] duration-500 ${
+          scrolled ? 'border-white/10 bg-primary/[0.97] py-4' : 'border-transparent bg-primary/0 py-6'
         }`}
         initial={{ y: -100, opacity: 0 }}
         animate={{ y: 0, opacity: 1 }}
@@ -39,7 +52,8 @@ export default function Navbar() {
           {/* Logo */}
           <button
             onClick={() => scrollTo('#hero')}
-            className="font-heading font-extrabold text-xl text-white hover:text-accent-orange transition-colors"
+            aria-label="Sharjeel, back to top"
+            className="py-1.5 font-heading font-extrabold text-xl text-white hover:text-accent-orange transition-colors"
             style={{ fontFamily: "'Bricolage Grotesque', sans-serif", letterSpacing: '-0.02em' }}
           >
             <span className="gradient-text">S</span>HARJEEL
@@ -51,10 +65,10 @@ export default function Navbar() {
               <li key={item.href}>
                 <button
                   onClick={() => scrollTo(item.href)}
-                  className="text-white/60 hover:text-white text-sm font-body font-medium transition-colors relative group"
+                  className="py-2 text-white/60 hover:text-white text-sm font-body font-medium transition-colors relative group"
                 >
                   {item.label}
-                  <span className="absolute -bottom-1 left-0 w-0 h-[1px] bg-gradient-accent group-hover:w-full transition-all duration-300" />
+                  <span className="absolute bottom-1 left-0 w-0 h-[1px] bg-gradient-accent group-hover:w-full transition-all duration-300" />
                 </button>
               </li>
             ))}
@@ -76,7 +90,8 @@ export default function Navbar() {
           <button
             className="md:hidden text-white p-2"
             onClick={() => setMenuOpen(!menuOpen)}
-            aria-label="Toggle menu"
+            aria-label={menuOpen ? 'Close menu' : 'Open menu'}
+            aria-expanded={menuOpen}
           >
             {menuOpen ? <X size={24} /> : <Menu size={24} />}
           </button>
@@ -87,7 +102,7 @@ export default function Navbar() {
       <AnimatePresence>
         {menuOpen && (
           <motion.div
-            className="fixed inset-0 z-[9989] bg-primary/95 backdrop-blur-xl flex flex-col items-center justify-center"
+            className="fixed inset-0 z-[9989] touch-none bg-primary/[0.98] flex flex-col items-center justify-center"
             initial={{ opacity: 0, y: -20 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -20 }}

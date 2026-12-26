@@ -3,15 +3,16 @@ export const NAV_ITEMS = [
   { label: 'About', href: '#about' },
   { label: 'Projects', href: '#projects' },
   { label: 'Skills', href: '#skills' },
-  { label: 'Experience', href: '#experience' },
   { label: 'Contact', href: '#contact' },
 ]
 
 export const SOCIAL_LINKS = {
-  linkedin: 'https://linkedin.com/in/sharjeel-pawar',
-  instagram: 'https://instagram.com/sharjeel_pawar',
-  github: 'https://github.com/sharjeelpawar',
+  instagram: 'https://www.instagram.com/sharjeelahmedpawar',
+  linkedin: 'https://www.linkedin.com/in/sharjeel-pawar-2a5a57400',
+  whatsapp: 'https://wa.me/923223699091',
+  whatsappDisplay: '+92 322 3699091',
   email: 'sharjeelpawar1@gmail.com',
+  github: 'https://github.com/sharjeelwaheed',
 }
 
 export const PROJECT_CATEGORIES = [

@@ -3,7 +3,9 @@ import { motion, useSpring } from 'framer-motion'
 import { useMousePosition } from '@/hooks/useMousePosition'
 
 export default function CustomCursor() {
-  const [isTouch, setIsTouch] = useState(false)
+  const [isTouch] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(pointer: coarse), (hover: none)').matches,
+  )
   const [isHovering, setIsHovering] = useState(false)
   const { x, y } = useMousePosition()
 
@@ -12,10 +14,8 @@ export default function CustomCursor() {
   const ringY = useSpring(y, springConfig)
 
   useEffect(() => {
-    if (window.matchMedia('(pointer: coarse)').matches) {
-      setIsTouch(true)
-      return
-    }
+    // Touch devices are detected in the initial state; no hover tracking needed
+    if (window.matchMedia('(pointer: coarse), (hover: none)').matches) return
 
     const addHover = () => setIsHovering(true)
     const removeHover = () => setIsHovering(false)

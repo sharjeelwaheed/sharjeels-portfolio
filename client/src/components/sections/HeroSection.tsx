@@ -1,300 +1,313 @@
-import { useEffect, useRef } from 'react'
-import { motion, useScroll, useTransform } from 'framer-motion'
-import { ArrowRight, Mail } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  motion,
+  AnimatePresence,
+  useMotionValue,
+  useReducedMotion,
+  useScroll,
+  useSpring,
+  useTransform,
+  type MotionValue,
+} from 'framer-motion'
+import { ArrowRight } from 'lucide-react'
 import MagneticButton from '@/components/ui/MagneticButton'
-import heroImg from '@/assets/images/sharjeel-hero.jpg'
-import Lenis from '@studio-freight/lenis'
+import { useLive } from '@/hooks/useLive'
+import { SOCIALS } from '@/utils/socials'
+import { scrollToTarget } from '@/lib/scroll'
+import portrait from '@/assets/images/sharjeel-portrait.webp'
+import portraitSmall from '@/assets/images/sharjeel-portrait-1440.webp'
+import cutout from '@/assets/images/sharjeel-portrait-cutout.webp'
+import cutoutSmall from '@/assets/images/sharjeel-portrait-cutout-1440.webp'
 
-function scrollTo(href: string) {
-  const lenis = (window as unknown as { lenis: Lenis }).lenis
-  if (lenis) lenis.scrollTo(href, { offset: -80 })
-  else document.querySelector(href)?.scrollIntoView({ behavior: 'smooth' })
+const NAME = ['Sharjeel', 'Pawar']
+const PHOTO_ASPECT = 2880 / 1616
+const EASE = [0.16, 1, 0.3, 1] as const
+/* Blurring a photo this size while it moves is too much for most phones */
+const SMALL = window.matchMedia('(max-width: 767px)').matches
+/* The backdrop: soft oval edges plus a top fade, so the photo has no visible border */
+const BACKDROP_MASK =
+  'radial-gradient(ellipse 50% 62% at 50% 50%, #000 52%, transparent 100%), linear-gradient(to bottom, transparent 0%, #000 22%)'
+/* The cut-out keeps his hair clear and only eases away where the photo itself ends */
+const CUTOUT_MASK =
+  'linear-gradient(to right, transparent 0%, #000 22%, #000 78%, transparent 100%), linear-gradient(to bottom, transparent 0%, rgba(0,0,0,0.1) 1.8%, rgba(0,0,0,0.5) 4.5%, rgba(0,0,0,0.9) 7.2%, #000 9%)'
+
+const ROLES: [string, string][] = [
+  ['Full-Stack', 'Developer'],
+  ['UI/UX', 'Designer'],
+  ['AI App', 'Builder'],
+]
+
+/* ─────────────────────────────────────────────────────────────
+   The giant name: two stacked words on phones and tablets, one line on wider screens.
+   It sits between the photo's background and the cut-out of Sharjeel,
+   so it reads as standing behind him. Each letter rises out of its own
+   mask, then a colour ripple travels through the letters (CSS).
+───────────────────────────────────────────────────────────── */
+function Name({ ready = true, still = false }: { ready?: boolean; still?: boolean }) {
+  let k = 0
+  return (
+    <span
+      className="inline-flex flex-col lg:flex-row lg:gap-[0.22em] whitespace-nowrap"
+      style={{
+        fontFamily: "'Bricolage Grotesque', sans-serif",
+        fontWeight: 800,
+        lineHeight: 0.86,
+        letterSpacing: '-0.05em',
+        fontSize: 'var(--name-size, 12vw)',
+        color: '#ffffff',
+      }}
+    >
+      {NAME.map((word) => (
+        <span key={word} className="inline-flex">
+          {Array.from(word).map((ch) => {
+            const i = k++
+            return (
+              <span key={i} className="hero-mask">
+                <motion.span
+                  className={`inline-block ${still ? '' : 'hero-ripple-solid'}`}
+                  style={{ animationDelay: `${2.4 + i * 0.07}s` }}
+                  initial={still ? false : { y: '110%', rotate: 6 }}
+                  animate={ready ? { y: '0%', rotate: 0 } : {}}
+                  transition={{ delay: 0.25 + i * 0.045, duration: 1.1, ease: EASE }}
+                >
+                  {ch}
+                </motion.span>
+              </span>
+            )
+          })}
+        </span>
+      ))}
+    </span>
+  )
+}
+
+/* One portrait layer. The background photo and the cut-out use identical
+   size and motion so they stay perfectly aligned. */
+function PhotoLayer({
+  src,
+  small,
+  mask,
+  alt,
+  x,
+  y,
+  ready,
+  reduced,
+  priority = false,
+}: {
+  src: string
+  small: string
+  mask: string
+  alt: string
+  x: MotionValue<number>
+  y: MotionValue<number>
+  ready: boolean
+  reduced: boolean
+  priority?: boolean
+}) {
+  return (
+    <div
+      aria-hidden={alt ? undefined : true}
+      className="absolute left-1/2 bottom-0 -translate-x-1/2 pointer-events-none hero-photo"
+      style={{ aspectRatio: String(PHOTO_ASPECT) }}
+    >
+      <motion.div
+        className="w-full h-full"
+        style={{ x, y }}
+        initial={reduced ? false : SMALL ? { opacity: 0, scale: 1.08 } : { opacity: 0, scale: 1.08, filter: 'blur(12px)' }}
+        animate={!ready ? {} : SMALL ? { opacity: 1, scale: 1 } : { opacity: 1, scale: 1, filter: 'blur(0px)', transitionEnd: { filter: 'none' } }}
+        transition={{ delay: 0.3, duration: 1.6, ease: EASE }}
+      >
+        <img
+          src={src}
+          srcSet={`${small} 1440w, ${src} 2880w`}
+          sizes="(min-width: 1024px) 136vh, (min-width: 768px) 150vw, 205vw"
+          alt={alt}
+          className="w-full h-full object-cover"
+          decoding="async"
+          fetchPriority={priority ? 'high' : 'auto'}
+          style={{ WebkitMaskImage: mask, maskImage: mask, WebkitMaskComposite: 'source-in', maskComposite: 'intersect' }}
+        />
+      </motion.div>
+    </div>
+  )
+}
+
+/* Swaps on a timer. It keeps its own state so the rest of the hero never re-renders for it. */
+function RoleLine({ run }: { run: boolean }) {
+  const [role, setRole] = useState(0)
+  useEffect(() => {
+    if (!run) return
+    const id = window.setInterval(() => setRole((r) => (r + 1) % ROLES.length), 2800)
+    return () => window.clearInterval(id)
+  }, [run])
+  const [roleA, roleB] = ROLES[role]
+  return (
+    <div className="overflow-hidden" style={{ paddingBottom: '0.12em' }}>
+      <AnimatePresence mode="wait" initial={false}>
+        <motion.p
+          key={role}
+          className="font-bold text-white"
+          style={{ fontFamily: "'Bricolage Grotesque', sans-serif", fontSize: 'clamp(1.4rem, 3vw, 2.8rem)', lineHeight: 1, letterSpacing: '-0.04em' }}
+          initial={{ y: '110%' }}
+          animate={{ y: '0%' }}
+          exit={{ y: '-110%' }}
+          transition={{ duration: 0.55, ease: [0.76, 0, 0.24, 1] }}
+        >
+          {roleA} <span className="gradient-text">{roleB}</span>
+        </motion.p>
+      </AnimatePresence>
+    </div>
+  )
 }
 
 export default function HeroSection({ ready = true }: { ready?: boolean }) {
+  const reduced = useReducedMotion() ?? false
+  const sectionRef = useRef<HTMLElement>(null)
+  const measureRef = useRef<HTMLDivElement>(null)
+  useLive(sectionRef)
+
+  /* Scroll parallax */
   const { scrollY } = useScroll()
-  const photoY = useTransform(scrollY, [0, 600], [0, -80])
-  const photoScale = useTransform(scrollY, [0, 400], [1, 1.05])
+  const scrollPhotoY = useTransform(scrollY, [0, 700], [0, 90])
+  const scrollNameY = useTransform(scrollY, [0, 700], [0, -60])
+
+  /* Mouse parallax: name and photo drift in opposite directions for depth */
+  const mx = useMotionValue(0)
+  const my = useMotionValue(0)
+  const sx = useSpring(mx, { stiffness: 60, damping: 20 })
+  const sy = useSpring(my, { stiffness: 60, damping: 20 })
+  const nameX = useTransform(sx, (v) => v * -18)
+  const nameY = useTransform([scrollNameY, sy], ([a, b]: number[]) => a + b * -8)
+  const photoX = useTransform(sx, (v) => v * 12)
+  const photoY = useTransform([scrollPhotoY, sy], ([a, b]: number[]) => a + b * 8)
+  /* A studio light behind him that swings with the pointer */
+  const lightX = useTransform(sx, (v) => `${v * 26}vw`)
+  const lightY = useTransform(sy, (v) => `${v * 14}vh`)
+
+  useEffect(() => {
+    const section = sectionRef.current
+    if (!section || reduced) return
+    const onMove = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse') return
+      mx.set((e.clientX / window.innerWidth) * 2 - 1)
+      my.set((e.clientY / window.innerHeight) * 2 - 1)
+    }
+    const onLeave = () => {
+      mx.set(0)
+      my.set(0)
+    }
+    section.addEventListener('pointermove', onMove)
+    section.addEventListener('pointerleave', onLeave)
+    return () => {
+      section.removeEventListener('pointermove', onMove)
+      section.removeEventListener('pointerleave', onLeave)
+    }
+  }, [mx, my, reduced])
+
+  /* Fit the name edge to edge: measure it at 100px, then scale to the free width */
+  useEffect(() => {
+    const section = sectionRef.current
+    const probe = measureRef.current
+    if (!section || !probe) return
+    const fit = () => {
+      const pad = window.innerWidth >= 768 ? 48 : 16
+      const avail = section.clientWidth - pad * 2
+      const w = probe.scrollWidth || 1
+      section.style.setProperty('--name-size', `${(avail / w) * 100}px`)
+    }
+    fit()
+    document.fonts?.ready.then(fit)
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [])
 
   return (
-    <section
-      id="hero"
-      className="relative min-h-screen flex items-center overflow-hidden bg-primary"
-    >
-      {/* Ambient glow */}
-      <div
-        className="absolute right-0 top-1/3 w-[600px] h-[600px] rounded-full pointer-events-none"
-        style={{
-          background: 'radial-gradient(circle, rgba(255,77,0,0.07) 0%, transparent 70%)',
-          filter: 'blur(80px)',
-          willChange: 'transform',
-          transform: 'translateZ(0)',
-        }}
-      />
-
-      <div className="max-w-7xl mx-auto px-6 w-full grid lg:grid-cols-2 gap-16 items-center pt-28 pb-16">
-
-        {/* ── Left: Text ── */}
-        <div className="flex flex-col gap-5 relative z-10">
-
-          {/* Top label */}
-          <motion.div
-            className="flex items-center gap-3"
-            initial={{ opacity: 0, x: -20 }}
-            animate={ready ? { opacity: 1, x: 0 } : {}}
-            transition={{ delay: 0.1, duration: 0.5 }}
-          >
-            <motion.span
-              className="w-10 h-[1px] inline-block"
-              style={{ background: 'linear-gradient(90deg, #FF4D00, #FF2D55)' }}
-              initial={{ scaleX: 0, originX: 0 }}
-              animate={ready ? { scaleX: 1 } : {}}
-              transition={{ delay: 0.3, duration: 0.5 }}
-            />
-            <span
-              className="text-xs font-body tracking-[0.2em] uppercase"
-              style={{ color: 'rgba(255,255,255,0.35)' }}
-            >
-              Based in Gujranwala, Pakistan
-            </span>
-          </motion.div>
-
-          {/* Hey, I'm */}
-          <motion.p
-            initial={{ opacity: 0, y: 20 }}
-            animate={ready ? { opacity: 1, y: 0 } : {}}
-            transition={{ delay: 0.35, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            style={{
-              fontFamily: "'Outfit', sans-serif",
-              fontSize: 'clamp(1rem, 2.5vw, 1.4rem)',
-              fontWeight: 400,
-              color: 'rgba(255,255,255,0.45)',
-              letterSpacing: '0.02em',
-            }}
-          >
-            Hey, I'm
-          </motion.p>
-
-          {/* SHARJEEL */}
-          <div>
-            <motion.h1
-              initial={{ y: '100%' }}
-              animate={ready ? { y: '0%' } : {}}
-              transition={{ delay: 0.5, duration: 0.8, ease: [0.16, 1, 0.3, 1] }}
-              style={{
-                fontFamily: "'Bricolage Grotesque', sans-serif",
-                fontSize: 'clamp(4.5rem, 13vw, 10rem)',
-                fontWeight: 800,
-                letterSpacing: '-0.03em',
-                lineHeight: 1,
-                color: '#ffffff',
-              }}
-            >
-              SHARJEEL
-            </motion.h1>
-          </div>
-
-          {/* Subtitle */}
-          <motion.p
-            initial={{ opacity: 0, y: 16 }}
-            animate={ready ? { opacity: 1, y: 0 } : {}}
-            transition={{ delay: 0.9, duration: 0.6, ease: [0.16, 1, 0.3, 1] }}
-            style={{
-              fontFamily: "'Outfit', sans-serif",
-              fontSize: 'clamp(1rem, 2vw, 1.2rem)',
-              fontWeight: 400,
-              letterSpacing: '0.06em',
-              textTransform: 'uppercase',
-            }}
-          >
-            <span style={{ background: 'linear-gradient(135deg, #FF4D00, #FF2D55)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}>
-              Full Stack Developer
-            </span>
-            <span style={{ color: 'rgba(255,255,255,0.2)', margin: '0 0.75rem' }}>—</span>
-            <span style={{ color: 'rgba(255,255,255,0.35)' }}>CS Student</span>
-          </motion.p>
-
-          {/* Divider */}
-          <motion.div
-            className="w-full h-[1px]"
-            style={{ background: 'rgba(255,255,255,0.06)' }}
-            initial={{ scaleX: 0, originX: 0 }}
-            animate={ready ? { scaleX: 1 } : {}}
-            transition={{ delay: 1.1, duration: 0.8 }}
-          />
-
-          {/* Bio */}
-          <motion.p
-            className="font-body leading-relaxed max-w-md"
-            style={{ color: 'rgba(255,255,255,0.35)', fontSize: '0.9rem' }}
-            initial={{ opacity: 0, y: 16 }}
-            animate={ready ? { opacity: 1, y: 0 } : {}}
-            transition={{ delay: 1.2, duration: 0.6 }}
-          >
-            CS Student (Semester 6) passionate about building modern, scalable,
-            and user-friendly applications. Turning complex problems into
-            elegant digital solutions.
-          </motion.p>
-
-          {/* CTAs */}
-          <motion.div
-            className="flex flex-wrap gap-3 pt-1"
-            initial={{ opacity: 0, y: 16 }}
-            animate={ready ? { opacity: 1, y: 0 } : {}}
-            transition={{ delay: 1.35, duration: 0.6 }}
-          >
-            <MagneticButton>
-              <button
-                onClick={() => scrollTo('#projects')}
-                className="flex items-center gap-2 px-7 py-3.5 rounded-full font-body font-medium text-white text-sm"
-                style={{ background: 'linear-gradient(135deg, #FF4D00, #FF2D55)', fontSize: '0.875rem' }}
-              >
-                View Projects <ArrowRight size={15} />
-              </button>
-            </MagneticButton>
-            <MagneticButton>
-              <button
-                onClick={() => scrollTo('#contact')}
-                className="flex items-center gap-2 px-7 py-3.5 rounded-full font-body font-medium text-sm transition-all duration-300"
-                style={{
-                  color: 'rgba(255,255,255,0.7)',
-                  border: '1px solid rgba(255,255,255,0.12)',
-                  fontSize: '0.875rem',
-                }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(255,77,0,0.5)'
-                  e.currentTarget.style.color = '#fff'
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.borderColor = 'rgba(255,255,255,0.12)'
-                  e.currentTarget.style.color = 'rgba(255,255,255,0.7)'
-                }}
-              >
-                <Mail size={15} /> Get in Touch
-              </button>
-            </MagneticButton>
-          </motion.div>
-
-          {/* Tech tags */}
-          <motion.div
-            className="flex flex-wrap gap-2"
-            initial={{ opacity: 0 }}
-            animate={ready ? { opacity: 1 } : {}}
-            transition={{ delay: 1.55, duration: 0.6 }}
-          >
-            {['React', 'Node.js', 'MongoDB', 'TypeScript', 'Tailwind'].map((tag, i) => (
-              <motion.span
-                key={tag}
-                initial={{ opacity: 0, scale: 0.8 }}
-                animate={ready ? { opacity: 1, scale: 1 } : {}}
-                transition={{ delay: 1.55 + i * 0.07, duration: 0.4 }}
-                className="px-3 py-1 rounded-full text-xs font-body"
-                style={{
-                  color: 'rgba(255,255,255,0.35)',
-                  border: '1px solid rgba(255,255,255,0.07)',
-                  background: 'rgba(255,255,255,0.02)',
-                  fontSize: '0.7rem',
-                }}
-              >
-                {tag}
-              </motion.span>
-            ))}
-          </motion.div>
-        </div>
-
-        {/* ── Right: Photo ── */}
-        <motion.div
-          className="relative flex justify-center lg:justify-end"
-          initial={{ opacity: 0, x: 40 }}
-          animate={ready ? { opacity: 1, x: 0 } : {}}
-          transition={{ delay: 0.4, duration: 1.0, ease: [0.16, 1, 0.3, 1] }}
-        >
-          {/* Glow orb */}
-          <div
-            className="absolute inset-0 pointer-events-none"
-            style={{
-              background: 'radial-gradient(circle at 55% 45%, rgba(255,77,0,0.18) 0%, transparent 65%)',
-              filter: 'blur(40px)',
-              willChange: 'transform',
-              transform: 'translateZ(0)',
-            }}
-          />
-
-          <motion.div
-            style={{ y: photoY, scale: photoScale }}
-            className="relative w-full max-w-sm lg:max-w-md"
-          >
-            <div className="relative rounded-2xl overflow-hidden" style={{ aspectRatio: '4/5' }}>
-              <img
-                src={heroImg}
-                alt="Sharjeel Ahmed Pawar"
-                className="w-full h-full object-cover object-top"
-                onError={(e) => {
-                  const t = e.target as HTMLImageElement
-                  t.style.display = 'none'
-                  if (t.parentElement) t.parentElement.style.background = 'linear-gradient(135deg,#1a0a00,#3d1a0a)'
-                }}
-              />
-              <div
-                className="absolute inset-0 pointer-events-none"
-                style={{
-                  background: 'linear-gradient(to right, #0B0B0B 0%, transparent 20%, transparent 80%, #0B0B0B 100%), linear-gradient(to bottom, transparent 50%, #0B0B0B 100%)',
-                }}
-              />
-            </div>
-
-            {/* Floating badge — Semester */}
-            <motion.div
-              className="absolute -bottom-4 -left-4 rounded-xl px-4 py-3 flex flex-col"
-              style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.08)' }}
-              initial={{ opacity: 0, x: -20 }}
-              animate={ready ? { opacity: 1, x: 0 } : {}}
-              transition={{ delay: 1.0, duration: 0.6 }}
-              whileHover={{ y: -4 }}
-            >
-              <span
-                className="font-heading font-extrabold text-2xl"
-                style={{ fontFamily: "'Bricolage Grotesque',sans-serif", background: 'linear-gradient(135deg,#FF4D00,#FF2D55)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}
-              >
-                6th
-              </span>
-              <span className="text-white/40 text-xs font-body">Semester</span>
-            </motion.div>
-
-            {/* Floating badge — Projects */}
-            <motion.div
-              className="absolute -top-4 -right-4 rounded-xl px-4 py-3 flex flex-col items-end"
-              style={{ background: 'rgba(255,255,255,0.04)', backdropFilter: 'blur(20px)', border: '1px solid rgba(255,255,255,0.08)' }}
-              initial={{ opacity: 0, x: 20 }}
-              animate={ready ? { opacity: 1, x: 0 } : {}}
-              transition={{ delay: 1.2, duration: 0.6 }}
-              whileHover={{ y: -4 }}
-            >
-              <span
-                className="font-heading font-extrabold text-2xl"
-                style={{ fontFamily: "'Bricolage Grotesque',sans-serif", background: 'linear-gradient(135deg,#FF4D00,#FF2D55)', WebkitBackgroundClip: 'text', WebkitTextFillColor: 'transparent' }}
-              >
-                15+
-              </span>
-              <span className="text-white/40 text-xs font-body">Projects</span>
-            </motion.div>
-          </motion.div>
-        </motion.div>
+    <section id="hero" ref={sectionRef} className="relative h-[100svh] min-h-[620px] overflow-hidden bg-primary">
+      {/* Hidden probe at 100px used to fit the name */}
+      <div ref={measureRef} aria-hidden className="absolute invisible pointer-events-none" style={{ ['--name-size' as string]: '100px', left: 0, top: 0 }}>
+        <Name still />
       </div>
 
-      {/* Scroll indicator */}
-      <motion.div
-        className="absolute bottom-8 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2"
-        initial={{ opacity: 0 }}
-        animate={ready ? { opacity: 1 } : {}}
-        transition={{ delay: 1.8 }}
+      {/* Ambient glow behind the portrait, slowly breathing */}
+      <div
+        aria-hidden
+        className="hero-glow absolute inset-0 pointer-events-none"
+        style={{ background: 'radial-gradient(ellipse 55% 50% at 50% 55%, rgba(214,16,52,0.20), transparent 70%)' }}
+      />
+
+      {/* ── Layer 1: full portrait with its red background ── */}
+      <PhotoLayer src={portrait} small={portraitSmall} mask={BACKDROP_MASK} alt="Sharjeel Ahmed Pawar" x={photoX} y={photoY} ready={ready} reduced={reduced} priority />
+
+      {/* ── The backlight: falls on the backdrop and the name's surroundings, never on his face ── */}
+      <motion.div aria-hidden className="absolute inset-0 pointer-events-none mix-blend-screen" style={{ x: lightX, y: lightY }}>
+        <div className="hero-light absolute" />
+      </motion.div>
+
+      {/* ── Layer 2: the name, in front of the background ── */}
+      <motion.h1
+        className="absolute inset-x-0 px-4 md:px-12 flex justify-center hero-name"
+        style={{ x: nameX, y: nameY }}
+        aria-label="Sharjeel Pawar"
       >
-        <motion.div
-          className="w-[1px] h-10"
-          style={{ background: 'linear-gradient(to bottom, rgba(255,77,0,0.6), transparent)' }}
-          animate={{ scaleY: [0, 1, 0], originY: 0 }}
-          transition={{ duration: 1.8, repeat: Infinity, ease: 'easeInOut' }}
-        />
+        <div className="-translate-y-1/2">
+          <Name ready={ready} still={reduced} />
+        </div>
+      </motion.h1>
+
+      {/* ── Layer 3: the cut-out of Sharjeel, in front of the name ── */}
+      <PhotoLayer src={cutout} small={cutoutSmall} mask={CUTOUT_MASK} alt="" x={photoX} y={photoY} ready={ready} reduced={reduced} />
+
+      {/* Fine film grain: hides softness in the photo and adds texture */}
+      <div aria-hidden className="hero-grain absolute -inset-[4%] pointer-events-none" />
+
+      {/* Fade into the next section */}
+      <div aria-hidden className="absolute inset-x-0 bottom-0 h-[42%] lg:h-24 pointer-events-none" style={{ background: 'linear-gradient(to bottom, transparent, #0B0B0B)' }} />
+
+      {/* ── Bottom-left: socials ── */}
+      <motion.ul
+        className="absolute left-4 md:left-12 bottom-5 md:bottom-9 flex flex-col gap-0.5"
+        initial="hidden"
+        animate={ready ? 'show' : 'hidden'}
+        variants={{ show: { transition: { staggerChildren: 0.09, delayChildren: 1.2 } } }}
+      >
+        {SOCIALS.map(({ label, href, Icon, color, external }) => (
+          <motion.li
+            key={label}
+            variants={{ hidden: { opacity: 0, x: -18 }, show: { opacity: 1, x: 0, transition: { duration: 0.6, ease: EASE } } }}
+          >
+            <a
+              href={href}
+              target={external ? '_blank' : undefined}
+              rel={external ? 'noopener noreferrer' : undefined}
+              className="group flex items-center gap-2.5 py-1 text-sm md:text-base text-white/70 hover:text-white transition-colors"
+              style={{ fontFamily: "'Outfit', sans-serif", ['--brand' as string]: color }}
+            >
+              <span className="transition-colors group-hover:text-[var(--brand)]">
+                <Icon size={16} />
+              </span>
+              <span className="transition-transform duration-300 group-hover:translate-x-1">{label}</span>
+            </a>
+          </motion.li>
+        ))}
+      </motion.ul>
+
+      {/* ── Bottom-right: rotating role + CTA (right padding leaves room for the chat launcher) ── */}
+      <motion.div
+        className="absolute right-4 md:right-28 bottom-24 md:bottom-10 flex flex-col items-end gap-3 text-right"
+        initial={{ opacity: 0, y: 14 }}
+        animate={ready ? { opacity: 1, y: 0 } : {}}
+        transition={{ delay: 1.3, duration: 0.6 }}
+      >
+        <RoleLine run={ready && !reduced} />
+        <MagneticButton>
+          <button
+            onClick={() => scrollToTarget('#projects')}
+            className="group flex items-center gap-2 px-5 py-2.5 rounded-full font-body font-medium text-white text-xs md:text-sm"
+            style={{ background: 'linear-gradient(135deg, #FF4D00, #FF2D55)' }}
+          >
+            View Projects <ArrowRight size={14} className="transition-transform duration-300 group-hover:translate-x-1" />
+          </button>
+        </MagneticButton>
       </motion.div>
     </section>
   )

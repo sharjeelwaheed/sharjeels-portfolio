@@ -2,6 +2,7 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { X, Send } from 'lucide-react'
 import api from '@/utils/api'
+import RobotIcon from '@/components/ui/RobotIcon'
 
 interface Message {
   role: 'user' | 'assistant'
@@ -67,7 +68,7 @@ export default function ChatBot() {
         }}
         whileHover={{ scale: 1.1 }}
         whileTap={{ scale: 0.95 }}
-        aria-label="Open chat"
+        aria-label={open ? 'Close chat' : 'Open chat'}
       >
         <AnimatePresence mode="wait">
           {open ? (
@@ -75,11 +76,8 @@ export default function ChatBot() {
               <X size={22} color="#fff" />
             </motion.span>
           ) : (
-            <motion.span key="spark" initial={{ rotate: 90, opacity: 0 }} animate={{ rotate: 0, opacity: 1 }} exit={{ rotate: -90, opacity: 0 }} transition={{ duration: 0.2 }}>
-              <svg width="24" height="24" viewBox="0 0 24 24" fill="none">
-                <path d="M12 2L13.8 8.2L20 10L13.8 11.8L12 18L10.2 11.8L4 10L10.2 8.2L12 2Z" fill="white" />
-                <path d="M19 16L19.9 18.1L22 19L19.9 19.9L19 22L18.1 19.9L16 19L18.1 18.1L19 16Z" fill="rgba(255,255,255,0.7)" />
-              </svg>
+            <motion.span key="robot" className="flex" initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.6, opacity: 0 }} transition={{ duration: 0.2 }}>
+              <RobotIcon size={36} />
             </motion.span>
           )}
         </AnimatePresence>

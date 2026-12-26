@@ -7,6 +7,12 @@ export default {
         primary: '#0B0B0B',
         surface: '#111111',
         'surface-2': '#1A1A1A',
+        /* Public site palette */
+        ink: '#1B0B0E',
+        sand: '#F3EEE4',
+        crimson: '#C2122F',
+        wine: '#4B0B1A',
+        sun: '#FFC53D',
         accent: {
           orange: '#FF4D00',
           red: '#FF2D55',
@@ -16,6 +22,9 @@ export default {
         heading: ['"Bricolage Grotesque"', 'sans-serif'],
         subheading: ['Outfit', 'sans-serif'],
         body: ['Inter', 'sans-serif'],
+        brico: ['"Bricolage Grotesque"', 'sans-serif'],
+        hand: ['"Nanum Pen Script"', 'cursive'],
+        urdu: ['"Noto Nastaliq Urdu"', 'serif'],
       },
       boxShadow: {
         'neon-sm': '0 0 12px rgba(255,77,0,0.4)',
